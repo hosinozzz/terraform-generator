@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AWS Terraform コードジェネレーター</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+  <header class="site-header">
+    <div class="header-inner">
+      <h1>AWS Terraform コードジェネレーター</h1>
+      <p class="header-subtitle">設定を選択すると、Terraform コード・コスト概算・構成説明・実行手順を自動生成します &mdash; 東京リージョン (ap-northeast-1) 固定</p>
+    </div>
+  </header>
+
+  <main class="layout">
+
+    <!-- ── 設定パネル ──────────────────────── -->
+    <aside class="config-panel">
+      <h2 class="panel-title">構成設定</h2>
+
+      <!-- Multi-AZ -->
+      <div class="config-section">
+        <h3 class="section-title">Multi-AZ</h3>
+
+        <label class="radio-label">
+          <input type="radio" name="multiaz" value="false" checked>
+          <span class="label-text">
+            なし
+            <small class="hint">(シングルAZ)</small>
+          </span>
+        </label>
+
+        <label class="radio-label">
+          <input type="radio" name="multiaz" value="true">
+          <span class="label-text">
+            あり
+            <small class="hint warning-hint">(Private Subnet + NAT ⚠️)</small>
+          </span>
+        </label>
+      </div>
+
+      <!-- EC2 -->
+      <div class="config-section">
+        <h3 class="section-title">EC2 インスタンスタイプ</h3>
+
+        <label class="radio-label">
+          <input type="radio" name="ec2type" value="t3.micro" checked>
+          <span class="label-text">
+            t3.micro
+            <span class="badge badge-free">Free Tier</span>
+          </span>
+        </label>
+
+        <label class="radio-label">
+          <input type="radio" name="ec2type" value="t3.small">
+          <span class="label-text">
+            t3.small
+            <small class="hint">~$20/月</small>
+          </span>
+        </label>
+
+        <label class="radio-label">
+          <input type="radio" name="ec2type" value="t3.medium">
+          <span class="label-text">
+            t3.medium
+            <small class="hint">~$40/月</small>
+          </span>
+        </label>
+      </div>
+
+      <!-- RDS -->
+      <div class="config-section">
+        <h3 class="section-title">RDS</h3>
+        <select id="rds-select" class="select-input">
+          <option value="none">なし</option>
+          <option value="mysql-single">MySQL シングルAZ ✅ Free Tier</option>
+          <option value="mysql-multi">MySQL Multi-AZ (~$38/月)</option>
+          <option value="postgres-single">PostgreSQL シングルAZ ✅ Free Tier</option>
+          <option value="postgres-multi">PostgreSQL Multi-AZ (~$38/月)</option>
+        </select>
+      </div>
+
+      <!-- IAM -->
+      <div class="config-section">
+        <h3 class="section-title">IAM ユーザー</h3>
+        <label class="checkbox-label">
+          <input type="checkbox" id="iam-user">
+          <span class="label-text">
+            IAM ユーザーを作成
+            <span class="badge badge-free">無料</span>
+          </span>
+        </label>
+      </div>
+
+      <!-- Security Group -->
+      <div class="config-section">
+        <h3 class="section-title">セキュリティグループ</h3>
+
+        <label class="radio-label">
+          <input type="radio" name="sg" value="ssh" checked>
+          <span class="label-text">
+            SSH のみ
+            <small class="hint">(ポート 22)</small>
+          </span>
+        </label>
+
+        <label class="radio-label">
+          <input type="radio" name="sg" value="web">
+          <span class="label-text">
+            Web のみ
+            <small class="hint">(ポート 80 / 443)</small>
+          </span>
+        </label>
+
+        <label class="radio-label">
+          <input type="radio" name="sg" value="both">
+          <span class="label-text">
+            SSH + Web
+            <small class="hint">(両方)</small>
+          </span>
+        </label>
+      </div>
+
+    </aside><!-- /config-panel -->
+
+    <!-- ── 出力パネル ──────────────────────── -->
+    <section class="output-panel">
+
+      <div class="tabs" role="tablist">
+        <button class="tab-btn active" data-tab="tab-terraform" role="tab" aria-selected="true">Terraform コード</button>
+        <button class="tab-btn"        data-tab="tab-cost"      role="tab" aria-selected="false">コスト概算</button>
+        <button class="tab-btn"        data-tab="tab-arch"      role="tab" aria-selected="false">構成説明</button>
+        <button class="tab-btn"        data-tab="tab-steps"     role="tab" aria-selected="false">実行手順</button>
+      </div>
+
+      <div class="tab-panels">
+
+        <!-- Tab 1: Terraform コード -->
+        <div id="tab-terraform" class="tab-content active" role="tabpanel">
+          <div class="code-toolbar">
+            <span class="code-filename">main.tf</span>
+            <button id="copy-btn" class="copy-btn">コピー</button>
+          </div>
+          <pre class="code-block"><code id="terraform-code"></code></pre>
+        </div>
+
+        <!-- Tab 2: コスト概算 -->
+        <div id="tab-cost" class="tab-content" role="tabpanel">
+          <div id="cost-estimate" class="content-body"></div>
+        </div>
+
+        <!-- Tab 3: 構成説明 -->
+        <div id="tab-arch" class="tab-content" role="tabpanel">
+          <div id="arch-description" class="content-body"></div>
+        </div>
+
+        <!-- Tab 4: 実行手順 -->
+        <div id="tab-steps" class="tab-content" role="tabpanel">
+          <div id="exec-steps" class="content-body"></div>
+        </div>
+
+      </div><!-- /tab-panels -->
+
+    </section><!-- /output-panel -->
+
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-main">
+      <div class="footer-info">
+        <span>東京リージョン (ap-northeast-1) 固定</span>
+        <span class="footer-sep">&nbsp;|&nbsp;</span>
+        <span>Terraform v1.0+</span>
+        <span class="footer-sep">&nbsp;|&nbsp;</span>
+        <span>AWS Provider ~&gt; 5.0</span>
+        <span class="footer-sep">&nbsp;|&nbsp;</span>
+        <span>v1.0.0</span>
+        <span class="footer-sep">&nbsp;|&nbsp;</span>
+        <span>更新: <span id="footer-date"></span></span>
+      </div>
+      <a href="https://github.com/hosinozzz/terraform-generator"
+         target="_blank"
+         rel="noopener noreferrer"
+         class="footer-github">
+        <svg class="github-icon" viewBox="0 0 16 16" aria-hidden="true">
+          <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38
+                   0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13
+                   -.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66
+                   .07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15
+                   -.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27
+                   .68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12
+                   .51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48
+                   0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/>
+        </svg>
+        GitHub
+      </a>
+    </div>
+
+    <div class="footer-disclaimer">
+      <p>
+        本ツールが生成するコードは参考用途です。実環境への適用前に必ず内容を確認してください。&nbsp;/&nbsp;
+        AWS の料金は予告なく変更される場合があります。正確な料金は
+        <a href="https://aws.amazon.com/jp/pricing/" target="_blank" rel="noopener noreferrer">AWS 料金ページ</a>
+        でご確認ください。&nbsp;/&nbsp;
+        Free Tier の適用条件は <a href="https://aws.amazon.com/jp/free/" target="_blank" rel="noopener noreferrer">AWS 無料利用枠</a>
+        でご確認ください。&nbsp;/&nbsp;
+        本ツールの使用により生じた損害について作者は責任を負いません。
+      </p>
+    </div>
+  </footer>
+
+  <!-- テンプレート関数 -->
+  <script src="js/templates/vpc.js"></script>
+  <script src="js/templates/sg.js"></script>
+  <script src="js/templates/ec2.js"></script>
+  <script src="js/templates/rds.js"></script>
+  <script src="js/templates/iam.js"></script>
+  <!-- メインロジック -->
+  <script src="js/main.js"></script>
+  <script>
+    // フッターの今日の日付を自動セット
+    document.getElementById('footer-date').textContent =
+      new Date().toLocaleDateString('ja-JP', { year: 'numeric', month: '2-digit', day: '2-digit' });
+  </script>
+
+</body>
+</html>
