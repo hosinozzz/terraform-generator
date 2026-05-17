@@ -21,6 +21,42 @@
     <aside class="config-panel">
       <h2 class="panel-title">構成設定</h2>
 
+      <!-- SOA-C03 試験対策プリセット -->
+      <div class="preset-section">
+        <h3 class="preset-section-title">
+          試験対策プリセット
+          <span class="badge badge-soa">SOA-C03</span>
+        </h3>
+
+        <button class="preset-btn" data-preset="nlb-nacl">
+          <div class="preset-btn-header">
+            <span class="preset-btn-name">NLB + NACL 正しい設定</span>
+            <span class="preset-cost-badge preset-cost-warn">⚠️ NLB $0.024/h</span>
+          </div>
+          <div class="preset-btn-desc">NLBとNACLのエフェメラルポート設定例</div>
+        </button>
+
+        <button class="preset-btn" data-preset="cw-flowlogs">
+          <div class="preset-btn-header">
+            <span class="preset-btn-name">CloudWatch + Flow Logs 監視</span>
+            <span class="preset-cost-badge preset-cost-free">✅ ほぼ無料</span>
+          </div>
+          <div class="preset-btn-desc">CPU監視とVPCフローログ収集構成</div>
+        </button>
+
+        <button class="preset-btn" data-preset="multiaz-alb">
+          <div class="preset-btn-header">
+            <span class="preset-btn-name">Multi-AZ + ALB 高可用性</span>
+            <span class="preset-cost-badge preset-cost-warn">⚠️ ALB $0.025/h</span>
+          </div>
+          <div class="preset-btn-desc">ALBで2AZに分散配置する高可用性構成</div>
+        </button>
+
+        <div class="preset-active-note" id="preset-active-note">
+          プリセットがアクティブです。手動で設定を変更すると解除されます。
+        </div>
+      </div>
+
       <!-- Multi-AZ -->
       <div class="config-section">
         <h3 class="section-title">Multi-AZ</h3>
@@ -212,6 +248,10 @@
     </div>
   </footer>
 
+  <!-- SOA-C03 プリセット -->
+  <script src="js/presets/nlb-nacl.js"></script>
+  <script src="js/presets/cloudwatch-flowlogs.js"></script>
+  <script src="js/presets/multiaz-alb.js"></script>
   <!-- テンプレート関数 -->
   <script src="js/templates/vpc.js"></script>
   <script src="js/templates/sg.js"></script>

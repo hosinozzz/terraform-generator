@@ -1,12 +1,40 @@
 // js/main.js
 // メインロジック: フォーム読み取り・コード生成・UI制御
 
+let activePreset = null; // 'nlb-nacl' | 'cw-flowlogs' | 'multiaz-alb' | null
+
 document.addEventListener('DOMContentLoaded', () => {
   generateAll();
 
-  // 設定変更を検知して即時再生成
+  // プリセットボタン
+  document.querySelectorAll('.preset-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const preset = btn.dataset.preset;
+      if (activePreset === preset) {
+        activePreset = null;
+        btn.classList.remove('active');
+        document.getElementById('preset-active-note').classList.remove('visible');
+      } else {
+        activePreset = preset;
+        document.querySelectorAll('.preset-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        document.getElementById('preset-active-note').classList.add('visible');
+        applyPresetDefaults(preset);
+      }
+      generateAll();
+    });
+  });
+
+  // 設定変更を検知して即時再生成 (プリセット中は解除)
   document.querySelectorAll('input, select').forEach(el => {
-    el.addEventListener('change', generateAll);
+    el.addEventListener('change', () => {
+      if (activePreset !== null) {
+        activePreset = null;
+        document.querySelectorAll('.preset-btn').forEach(b => b.classList.remove('active'));
+        document.getElementById('preset-active-note').classList.remove('visible');
+      }
+      generateAll();
+    });
   });
 
   // タブ切り替え
@@ -45,6 +73,31 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 // ─────────────────────────────────────────────────────
+// プリセットのデフォルト値を適用 (change イベントは発火しない)
+// ─────────────────────────────────────────────────────
+function applyPresetDefaults(preset) {
+  if (preset === 'nlb-nacl') {
+    document.querySelector('input[name="multiaz"][value="false"]').checked = true;
+    document.querySelector('input[name="ec2type"][value="t3.micro"]').checked = true;
+    document.getElementById('rds-select').value = 'none';
+    document.getElementById('iam-user').checked = false;
+    document.querySelector('input[name="sg"][value="ssh"]').checked = true;
+  } else if (preset === 'cw-flowlogs') {
+    document.querySelector('input[name="multiaz"][value="false"]').checked = true;
+    document.querySelector('input[name="ec2type"][value="t3.micro"]').checked = true;
+    document.getElementById('rds-select').value = 'none';
+    document.getElementById('iam-user').checked = false;
+    document.querySelector('input[name="sg"][value="ssh"]').checked = true;
+  } else if (preset === 'multiaz-alb') {
+    document.querySelector('input[name="multiaz"][value="true"]').checked = true;
+    document.querySelector('input[name="ec2type"][value="t3.micro"]').checked = true;
+    document.getElementById('rds-select').value = 'none';
+    document.getElementById('iam-user').checked = false;
+    document.querySelector('input[name="sg"][value="web"]').checked = true;
+  }
+}
+
+// ─────────────────────────────────────────────────────
 // 設定値を読み取る
 // ─────────────────────────────────────────────────────
 function getConfig() {
@@ -72,20 +125,42 @@ function generateAll() {
 // タブ1: Terraform コード
 // ─────────────────────────────────────────────────────
 function renderTerraformCode(config) {
-  const parts = [
-    generateVPC(config),
-    generateSG(config),
-    generateEC2(config),
-    generateRDS(config),
-    generateIAM(config),
-  ];
-  document.getElementById('terraform-code').textContent = parts.filter(Boolean).join('\n');
+  let code;
+  if (activePreset === 'nlb-nacl') {
+    code = generatePresetNlbNacl();
+  } else if (activePreset === 'cw-flowlogs') {
+    code = generatePresetCwFlowlogs();
+  } else if (activePreset === 'multiaz-alb') {
+    code = generatePresetMultiazAlb();
+  } else {
+    const parts = [
+      generateVPC(config),
+      generateSG(config),
+      generateEC2(config),
+      generateRDS(config),
+      generateIAM(config),
+    ];
+    code = parts.filter(Boolean).join('\n');
+  }
+  document.getElementById('terraform-code').textContent = code;
 }
 
 // ─────────────────────────────────────────────────────
 // タブ2: コスト概算
 // ─────────────────────────────────────────────────────
 function renderCostEstimate(config) {
+  if (activePreset === 'nlb-nacl') {
+    document.getElementById('cost-estimate').innerHTML = getPresetNlbNaclCost();
+    return;
+  }
+  if (activePreset === 'cw-flowlogs') {
+    document.getElementById('cost-estimate').innerHTML = getPresetCwFlowlogsCost();
+    return;
+  }
+  if (activePreset === 'multiaz-alb') {
+    document.getElementById('cost-estimate').innerHTML = getPresetMultiazAlbCost();
+    return;
+  }
   const { multiAZ, ec2InstanceType, rds, iamUser } = config;
   const hasRDS = rds !== 'none';
 
@@ -217,6 +292,18 @@ function renderCostEstimate(config) {
 // タブ3: 構成説明 + テキスト構成図
 // ─────────────────────────────────────────────────────
 function renderArchitecture(config) {
+  if (activePreset === 'nlb-nacl') {
+    document.getElementById('arch-description').innerHTML = getPresetNlbNaclArch();
+    return;
+  }
+  if (activePreset === 'cw-flowlogs') {
+    document.getElementById('arch-description').innerHTML = getPresetCwFlowlogsArch();
+    return;
+  }
+  if (activePreset === 'multiaz-alb') {
+    document.getElementById('arch-description').innerHTML = getPresetMultiazAlbArch();
+    return;
+  }
   const { multiAZ, ec2InstanceType, rds, iamUser, securityGroup } = config;
   const hasRDS       = rds !== 'none';
   const isRDSMultiAZ = rds.endsWith('multi');
@@ -346,6 +433,10 @@ function renderArchitecture(config) {
 // タブ4: 実行手順
 // ─────────────────────────────────────────────────────
 function renderExecutionSteps(config) {
+  if (activePreset) {
+    document.getElementById('exec-steps').innerHTML = getPresetSteps(activePreset);
+    return;
+  }
   const { rds, iamUser } = config;
   const hasRDS    = rds !== 'none';
   const hasSecret = hasRDS || iamUser;
@@ -443,6 +534,95 @@ terraform destroy
 
 # 確認をスキップして削除 (注意: 取り消せません)
 terraform destroy -auto-approve</pre>
+      </div>
+
+      <div class="alert alert-info" style="margin-top:1.5rem">
+        <strong>Terraform State について</strong><br>
+        <code>terraform.tfstate</code> ファイルはリソースの状態を管理する重要なファイルです。チームで利用する場合は S3 + DynamoDB を使った Remote State の設定を検討してください。
+      </div>
+    </div>
+  `;
+}
+
+// ─────────────────────────────────────────────────────
+// プリセット共通: 実行手順
+// ─────────────────────────────────────────────────────
+function getPresetSteps(preset) {
+  const costNote = (preset === 'nlb-nacl')
+    ? '⚠️ NLB が作成されます。<strong>約$0.024/時間</strong>の課金が発生します。'
+    : (preset === 'multiaz-alb')
+    ? '⚠️ ALB が作成されます。<strong>約$0.025/時間</strong>の課金が発生します。'
+    : '✅ このプリセットはほぼ無料で構築できます。';
+
+  const outputCmd = (preset === 'nlb-nacl')
+    ? 'terraform output nlb_endpoint'
+    : (preset === 'multiaz-alb')
+    ? 'terraform output alb_url'
+    : 'terraform output ec2_public_ip';
+
+  return `
+    <div class="steps-container">
+      <h3>Terraform 実行手順</h3>
+
+      <div class="alert alert-info" style="margin-bottom:1.2rem">
+        ${costNote} テスト後は必ず <strong>terraform destroy</strong> を実行してください。
+      </div>
+
+      <div class="step">
+        <div class="step-number">0</div>
+        <div class="step-content">
+          <h4>前提条件の確認</h4>
+          <pre class="step-code"># Terraform のバージョン確認 (1.0 以上が必要)
+terraform version
+
+# AWS CLI の設定確認
+aws configure list
+aws sts get-caller-identity</pre>
+        </div>
+      </div>
+
+      <div class="step">
+        <div class="step-number">1</div>
+        <div class="step-content">
+          <h4>terraform init — 初期化</h4>
+          <pre class="step-code">cd /path/to/your/terraform
+terraform init</pre>
+        </div>
+      </div>
+
+      <div class="step">
+        <div class="step-number">2</div>
+        <div class="step-content">
+          <h4>terraform plan — 実行計画の確認</h4>
+          <pre class="step-code">terraform plan -out=tfplan</pre>
+        </div>
+      </div>
+
+      <div class="step">
+        <div class="step-number">3</div>
+        <div class="step-content">
+          <h4>terraform apply — リソースの作成</h4>
+          <pre class="step-code">terraform apply tfplan</pre>
+        </div>
+      </div>
+
+      <div class="step">
+        <div class="step-number">4</div>
+        <div class="step-content">
+          <h4>terraform output — 出力値の確認</h4>
+          <pre class="step-code"># 全出力値を表示
+terraform output
+
+# エンドポイントを取得
+${outputCmd}</pre>
+        </div>
+      </div>
+
+      <div class="destroy-warning">
+        <h4>⚠️ terraform destroy — リソースの削除 (必ず実行!)</h4>
+        <p>※ destroy を実行すると作成したすべてのリソースが削除されます。</p>
+        <p><strong>テスト後は必ず destroy を実行して、意図しない課金を防いでください。</strong></p>
+        <pre class="step-code">terraform destroy</pre>
       </div>
 
       <div class="alert alert-info" style="margin-top:1.5rem">
